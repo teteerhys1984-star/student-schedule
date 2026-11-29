@@ -6,8 +6,10 @@ import {
   formatTimeRange,
   GROUP_DAY,
   initialsOf,
+  minutesFromTime,
   paletteFor,
   shortDay,
+  sortSessions,
   studentTimeLabel,
   weeklyStudentMinutes,
   type Day,
@@ -123,12 +125,20 @@ export default function Terminal({
   const totalMinutes = students.reduce((sum, student) => sum + weeklyStudentMinutes(student, groupSessions), 0);
   const totalHours = Math.round((totalMinutes / 60) * 10) / 10;
 
+  // rows already arrive day-major and chronological; keep a defensive sort
+  // so the board stays tidy when a day filter is applied.
   const boardRows = rows
     .filter((row) => (activeFocus === "all" ? true : row.group || row.studentId === activeFocus))
     .filter((row) => (dayFilter === "all" ? true : row.day === dayFilter))
     .sort((a, b) => {
       if (a.day !== b.day) return DAYS.indexOf(a.day) - DAYS.indexOf(b.day);
-      return (a.session.start || "99:99").localeCompare(b.session.start || "99:99");
+      const aStart = minutesFromTime(a.session.start);
+      const bStart = minutesFromTime(b.session.start);
+      if (aStart === null && bStart === null) return a.studentName.localeCompare(b.studentName);
+      if (aStart === null) return 1;
+      if (bStart === null) return -1;
+      if (aStart !== bStart) return aStart - bStart;
+      return a.studentName.localeCompare(b.studentName);
     });
 
   const next = upcoming[0];
@@ -498,7 +508,8 @@ export default function Terminal({
                         </div>
 
                         {DAYS.map((day) => {
-                          const sessions = student.sessions[day];
+                          // Chronological order, earliest stop at the top.
+                          const sessions = sortSessions(student.sessions[day]);
                           return (
                             <div
                               key={day}
@@ -581,7 +592,7 @@ export default function Terminal({
                       >
                         {day === GROUP_DAY ? (
                           <div className="space-y-1">
-                            {groupSessions.map((session) => (
+                            {sortSessions(groupSessions).map((session) => (
                               <Station
                                 key={session.id}
                                 session={session}

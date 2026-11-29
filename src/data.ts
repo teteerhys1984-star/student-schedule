@@ -98,6 +98,11 @@ const makeSessions = (items: Array<[Day, string, string, string, boolean?]>): We
   items.forEach(([day, subject, start, end, shared]) => {
     week[day].push({ id: uid(), subject, start, end, shared });
   });
+  // Keep every day in chronological order from the start, so the initial
+  // roster never relies on the order items happen to be listed in.
+  DAYS.forEach((day) => {
+    week[day] = sortSessions(week[day]);
+  });
   return week;
 };
 
@@ -210,7 +215,38 @@ export const flattenSessions = (students: Student[], groupSessions: Session[]): 
       group: true,
     }),
   );
-  return rows;
+  // Day-major, chronological order: Saturday first, and within each day the
+  // earliest lesson first — regardless of which student it belongs to. This
+  // keeps every consumer consistent even if stored order is stale.
+  return rows.sort((a, b) => {
+    const dayDiff = DAYS.indexOf(a.day) - DAYS.indexOf(b.day);
+    if (dayDiff !== 0) return dayDiff;
+    const aStart = minutesFromTime(a.session.start);
+    const bStart = minutesFromTime(b.session.start);
+    if (aStart === null && bStart === null) {
+      // fall through to the deterministic tie-breaks below
+    } else if (aStart === null) {
+      return 1;
+    } else if (bStart === null) {
+      return -1;
+    } else if (aStart !== bStart) {
+      return aStart - bStart;
+    }
+    const aEnd = minutesFromTime(a.session.end);
+    const bEnd = minutesFromTime(b.session.end);
+    if (aEnd === null && bEnd === null) {
+      // fall through
+    } else if (aEnd === null) {
+      return 1;
+    } else if (bEnd === null) {
+      return -1;
+    } else if (aEnd !== bEnd) {
+      return aEnd - bEnd;
+    }
+    const nameDiff = a.studentName.localeCompare(b.studentName);
+    if (nameDiff !== 0) return nameDiff;
+    return a.session.subject.localeCompare(b.session.subject);
+  });
 };
 
 export const weeklyStudentMinutes = (student: Student, groupSessions: Session[]): number =>
@@ -277,14 +313,36 @@ export const formatTimeRange = (session: Session): string => {
   return `${session.start || session.end} – end TBA`;
 };
 
+/**
+ * Chronological order for a day's sessions: earliest start first, sessions
+ * without a start time last. Ties break by earliest end, then subject, so
+ * the order is fully deterministic and never depends on insertion order.
+ */
 export const sortSessions = (sessions: Session[]): Session[] =>
   [...sessions].sort((a, b) => {
     const aStart = minutesFromTime(a.start);
     const bStart = minutesFromTime(b.start);
-    if (aStart === null && bStart === null) return a.subject.localeCompare(b.subject);
-    if (aStart === null) return 1;
-    if (bStart === null) return -1;
-    return aStart - bStart;
+    if (aStart === null && bStart === null) {
+      // fall through to the end/subject tie-breaks
+    } else if (aStart === null) {
+      return 1;
+    } else if (bStart === null) {
+      return -1;
+    } else if (aStart !== bStart) {
+      return aStart - bStart;
+    }
+    const aEnd = minutesFromTime(a.end);
+    const bEnd = minutesFromTime(b.end);
+    if (aEnd === null && bEnd === null) {
+      // fall through to the subject tie-break
+    } else if (aEnd === null) {
+      return 1;
+    } else if (bEnd === null) {
+      return -1;
+    } else if (aEnd !== bEnd) {
+      return aEnd - bEnd;
+    }
+    return a.subject.localeCompare(b.subject);
   });
 
 export const countSessions = (students: Student[]): number =>
