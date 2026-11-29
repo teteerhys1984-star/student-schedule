@@ -6,8 +6,10 @@ import {
   formatTimeRange,
   GROUP_DAY,
   initialsOf,
+  minutesFromTime,
   paletteFor,
   shortDay,
+  sortSessions,
   studentTimeLabel,
   weeklyStudentMinutes,
   type FlatSession,
@@ -63,6 +65,7 @@ function StickyNote({
   now,
   day,
   groupStudents = [],
+  showStudent = false,
 }: {
   session: Session;
   student: Student;
@@ -73,6 +76,7 @@ function StickyNote({
   now: Date;
   day: (typeof DAYS)[number];
   groupStudents?: Student[];
+  showStudent?: boolean;
 }) {
   const pal = paletteFor(group ? "group" : student.color).light;
   const live = isHappeningNow(session, day, now);
@@ -106,7 +110,14 @@ function StickyNote({
           </svg>
           {formatTimeRange(session)}
         </span>
-        {group && <span className="text-[7px] font-bold uppercase tracking-[0.1em]" style={{ color: pal.ink }}>Everyone</span>}
+        {group ? (
+          <span className="text-[7px] font-bold uppercase tracking-[0.1em]" style={{ color: pal.ink }}>Everyone</span>
+        ) : showStudent ? (
+          <span className="flex min-w-0 items-center gap-1 text-[7px] font-bold uppercase tracking-[0.08em]" style={{ color: pal.ink }}>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: pal.dot }} />
+            <span className="truncate">{student.name || "Unnamed"}</span>
+          </span>
+        ) : null}
       </span>
       {group && (
         <span className="mt-1.5 flex items-center gap-1 border-t pt-1.5" style={{ borderColor: pal.line }}>
@@ -178,7 +189,7 @@ export default function Sunroom({
   const groupCard = (variant: "board" | "cell") => (
     <div className="space-y-1.5">
       {groupSessions.length ? (
-        groupSessions.map((session, index) => (
+        sortSessions(groupSessions).map((session, index) => (
           <StickyNote
             key={session.id}
             session={session}
@@ -487,6 +498,39 @@ export default function Sunroom({
                     visibleStudents.reduce((sum, student) => sum + student.sessions[day].length, 0) +
                     (day === GROUP_DAY ? groupSessions.length : 0);
                   const isToday = day === today;
+                  // Chronological order for the whole day, across all students:
+                  // earliest lesson first, untimed sessions last.
+                  const dayEntries = visibleStudents
+                    .flatMap((student) =>
+                      sortSessions(student.sessions[day]).map((session) => ({ student, session })),
+                    )
+                    .sort((a, b) => {
+                      const aStart = minutesFromTime(a.session.start);
+                      const bStart = minutesFromTime(b.session.start);
+                      if (aStart === null && bStart === null) {
+                        // fall through
+                      } else if (aStart === null) {
+                        return 1;
+                      } else if (bStart === null) {
+                        return -1;
+                      } else if (aStart !== bStart) {
+                        return aStart - bStart;
+                      }
+                      const aEnd = minutesFromTime(a.session.end);
+                      const bEnd = minutesFromTime(b.session.end);
+                      if (aEnd === null && bEnd === null) {
+                        // fall through
+                      } else if (aEnd === null) {
+                        return 1;
+                      } else if (bEnd === null) {
+                        return -1;
+                      } else if (aEnd !== bEnd) {
+                        return aEnd - bEnd;
+                      }
+                      const nameDiff = (a.student.name || "Unnamed").localeCompare(b.student.name || "Unnamed");
+                      if (nameDiff !== 0) return nameDiff;
+                      return a.session.subject.localeCompare(b.session.subject);
+                    });
                   return (
                     <div
                       key={day}
@@ -529,70 +573,52 @@ export default function Sunroom({
                             {groupCard("board")}
                           </>
                         ) : (
-                          visibleStudents.map((student) => {
-                            const pal = paletteFor(student.color).light;
-                            const sessions = student.sessions[day];
-                            return (
-                              <div
-                                key={student.id}
-                                className="rounded-[7px] border border-[#ece3d2] bg-white/55 p-1.5"
-                              >
-                                <div className="mb-1.5 flex items-center justify-between gap-1">
+                          <>
+                            {dayEntries.length ? (
+                              dayEntries.map(({ student, session }, index) => (
+                                <StickyNote
+                                  key={`${student.id}-${session.id}`}
+                                  session={session}
+                                  student={student}
+                                  index={index + dayIndex}
+                                  now={now}
+                                  day={day}
+                                  showStudent={visibleStudents.length > 1}
+                                  onClick={() =>
+                                    onEditSession({
+                                      studentId: student.id,
+                                      studentName: student.name || "Unnamed",
+                                      day,
+                                      session,
+                                    })
+                                  }
+                                />
+                              ))
+                            ) : (
+                              <p className="rounded-[4px] border border-dashed border-[#e0d5bf] px-2 py-3 text-center text-[7.5px] uppercase tracking-[0.1em] text-[#b3ab9c]">
+                                open day
+                              </p>
+                            )}
+                            <div className="no-print flex flex-wrap gap-1 border-t border-dashed border-[#e0d5bf] pt-2">
+                              {visibleStudents.map((student) => {
+                                const pal = paletteFor(student.color).light;
+                                return (
                                   <button
-                                    type="button"
-                                    onClick={() => setFocus(focus === student.id ? "all" : student.id)}
-                                    className="flex min-w-0 items-center gap-1.5 text-left"
-                                    title="Focus this student"
-                                  >
-                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: pal.dot }} />
-                                    <span className="truncate text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#4c574b]">
-                                      {student.name || "Unnamed"}
-                                    </span>
-                                  </button>
-                                  <button
+                                    key={student.id}
                                     type="button"
                                     onClick={() => onAddSession(student.id, day)}
                                     aria-label={`Add session for ${student.name || "student"} on ${day}`}
-                                    className="no-print flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#d8cbb2] text-[#9a958a] transition hover:border-[#26311f] hover:text-[#26311f]"
+                                    title={`Add a session for ${student.name || "student"} on ${day}`}
+                                    className="flex min-w-0 items-center gap-1 rounded-full border border-[#d8cbb2] bg-white/60 px-1.5 py-1 text-[7px] font-bold uppercase tracking-[0.06em] transition hover:border-[#26311f]"
+                                    style={{ color: pal.ink }}
                                   >
-                                    <svg viewBox="0 0 24 24" className="h-2 w-2" fill="none" stroke="currentColor" strokeWidth="3">
-                                      <path d="M12 5v14M5 12h14" strokeLinecap="round" />
-                                    </svg>
+                                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: pal.dot }} />
+                                    <span className="truncate">+ {student.name || "Unnamed"}</span>
                                   </button>
-                                </div>
-                                <div className="space-y-1.5">
-                                  {sessions.length ? (
-                                    sessions.map((session, index) => (
-                                      <StickyNote
-                                        key={session.id}
-                                        session={session}
-                                        student={student}
-                                        index={index + dayIndex}
-                                        now={now}
-                                        day={day}
-                                        onClick={() =>
-                                          onEditSession({
-                                            studentId: student.id,
-                                            studentName: student.name || "Unnamed",
-                                            day,
-                                            session,
-                                          })
-                                        }
-                                      />
-                                    ))
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => onAddSession(student.id, day)}
-                                      className="no-print w-full rounded-[4px] border border-dashed border-[#e0d5bf] py-1.5 text-[7.5px] uppercase tracking-[0.1em] text-[#b3ab9c] transition hover:border-[#b96a22] hover:text-[#b96a22]"
-                                    >
-                                      free
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })
+                                );
+                              })}
+                            </div>
+                          </>
                         )}
                       </div>
                     </div>
@@ -685,7 +711,7 @@ export default function Sunroom({
                                 groupCard("cell")
                               ) : (
                                 <>
-                                  {student.sessions[day].map((session, index) => (
+                                  {sortSessions(student.sessions[day]).map((session, index) => (
                                     <StickyNote
                                       key={session.id}
                                       session={session}

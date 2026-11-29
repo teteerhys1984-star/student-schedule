@@ -90,7 +90,7 @@ const loadPlan = (): LoadedPlan => {
       const parsed = JSON.parse(raw) as Partial<StoredPlan>;
       if (Array.isArray(parsed.students) && parsed.students.length > 0 && parsed.students.every(isValidStudent)) {
         const group = Array.isArray(parsed.groupSessions)
-          ? parsed.groupSessions.filter(isValidSession)
+          ? sortSessions(parsed.groupSessions.filter(isValidSession))
           : DEFAULT_GROUP_SESSIONS;
         const savedStudents = sanitizeStudents(parsed.students);
         const rosterVersion = typeof parsed.roster === "number" ? parsed.roster : 1;
@@ -237,7 +237,7 @@ export function useSchedule() {
         candidate.students.every(isValidStudent)
       ) {
         const group = Array.isArray(candidate.groupSessions)
-          ? candidate.groupSessions.filter(isValidSession)
+          ? sortSessions(candidate.groupSessions.filter(isValidSession))
           : DEFAULT_GROUP_SESSIONS;
         setPlan({ students: sanitizeStudents(candidate.students), groupSessions: group });
         return true;

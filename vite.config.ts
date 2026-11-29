@@ -16,6 +16,10 @@ export default defineConfig({
   // HTML file, but keeping base correct protects future multi-asset builds.
   base: "/student-schedule/",
   plugins: [react(), tailwindcss(), viteSingleFile()],
+  server: {
+    // Allow the sandbox preview host(s) so the live preview can load the app.
+    allowedHosts: true,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
