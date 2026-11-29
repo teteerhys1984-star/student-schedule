@@ -1,0 +1,278 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-display: "Space Grotesk", "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --paper: #f4efe6;
+  --paper-deep: #ece4d6;
+  --surface: #fffdf8;
+  --ink: #1e2a22;
+  --muted: #6b7566;
+  --line: #ddd5c6;
+  --clay: #b94e34;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: #f4efe6;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: #d7ff3e;
+  color: #0a0b0d;
+}
+
+input,
+select,
+button,
+textarea {
+  font: inherit;
+}
+
+/* Paper grain used by the Atelier edition */
+.grain::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.16'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+
+/* Technical grid used by the Signal edition */
+.blueprint {
+  background-color: #0a0b0d;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.blueprint-fade {
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(215, 255, 62, 0.1), transparent 42%),
+    radial-gradient(circle at 82% 8%, rgba(89, 225, 255, 0.07), transparent 38%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+.outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(237, 239, 230, 0.32);
+}
+
+.lime-glow {
+  box-shadow: 0 0 0 1px rgba(215, 255, 62, 0.35), 0 0 28px -6px rgba(215, 255, 62, 0.45);
+}
+
+/* Thin scrollbars for the schedule matrices */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 116, 103, 0.35) transparent;
+}
+.thin-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(120, 116, 103, 0.35);
+  border-radius: 99px;
+}
+
+.signal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #3a4149 transparent;
+}
+.signal-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+.signal-scroll::-webkit-scrollbar-thumb {
+  background: #3a4149;
+  border-radius: 99px;
+}
+
+/* Focus ring that works on both paper and ink */
+.focus-ink:focus-visible {
+  outline: 2px solid #b94e34;
+  outline-offset: 2px;
+}
+.focus-lime:focus-visible {
+  outline: 2px solid #d7ff3e;
+  outline-offset: 2px;
+}
+
+.name-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 4px;
+  text-overflow: ellipsis;
+}
+
+.atelier-grid {
+  grid-template-columns: 214px repeat(7, minmax(0, 1fr));
+}
+
+.signal-grid {
+  grid-template-columns: 170px repeat(var(--lanes, 4), minmax(210px, 1fr));
+}
+
+@media (max-width: 640px) {
+  .atelier-grid {
+    grid-template-columns: 150px repeat(7, minmax(0, 1fr));
+  }
+  .signal-grid {
+    grid-template-columns: 112px repeat(var(--lanes, 4), minmax(198px, 1fr));
+  }
+}
+.name-input:hover {
+  box-shadow: 0 1px 0 currentColor;
+}
+.name-input:focus {
+  outline: none;
+  box-shadow: 0 2px 0 currentColor;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise {
+  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes marquee-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  animation: marquee-slide 46s linear infinite;
+}
+
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+.pulse-dot {
+  animation: pulse-dot 2.2s ease-in-out infinite;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-in {
+  animation: modal-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 9mm;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .grain::before,
+  .blueprint {
+    background: #fff !important;
+  }
+  .blueprint {
+    color: #111 !important;
+  }
+  .print-plain {
+    color: #111 !important;
+    background: #fff !important;
+    border-color: #ccc !important;
+  }
+  .thin-scroll,
+  .signal-scroll {
+    overflow: visible !important;
+  }
+  .print-matrix {
+    min-width: 0 !important;
+  }
+  .print-matrix .sticky {
+    position: static !important;
+  }
+  .print-matrix button {
+    box-shadow: none !important;
+  }
+  .marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+  .blueprint [class*="bg-[#"] {
+    background: #fff !important;
+    color: #111 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
