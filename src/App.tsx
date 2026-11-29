@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { allSubjects, GROUP_DAY, type Day, type Session } from "./data";
 import { ConfirmDialog, SessionModal, type EditorTarget } from "./components/Dialogs";
 import Sunroom from "./components/DesignOne";
@@ -41,6 +41,7 @@ export default function App() {
     saveGroupSession,
     deleteGroupSession,
     reset,
+    importPlan,
   } = useSchedule();
 
   const subjects = useMemo(
@@ -112,6 +113,45 @@ export default function App() {
     notify("New student added — click their name to rename the line.");
   }, [addStudent, notify]);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = useCallback(() => {
+    const payload = {
+      app: "studyhouse-planner",
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      plan: { students, groupSessions, roster: 2 },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `studyhouse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    notify("Backup downloaded — keep it safe, restore it anytime.");
+  }, [students, groupSessions, notify]);
+
+  const handleImportFile = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          const ok = importPlan(parsed);
+          notify(ok ? "Backup restored — your plan is back." : "That file doesn't look like a Studyhouse backup.");
+        } catch {
+          notify("That file doesn't look like a Studyhouse backup.");
+        }
+      };
+      reader.readAsText(file);
+    },
+    [importPlan, notify],
+  );
+
   const common = {
     students,
     groupSessions,
@@ -181,6 +221,58 @@ export default function App() {
           </svg>
           Terminal
           <span className="font-mono text-[7px] opacity-60">02</span>
+        </button>
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/json,.json"
+        className="no-print hidden"
+        aria-hidden="true"
+        tabIndex={-1}
+        onChange={handleImportFile}
+      />
+      <div
+        className={`no-print fixed bottom-24 right-3 z-[70] flex flex-col items-end gap-1.5 sm:bottom-6 sm:right-6 ${
+          edition === "sunroom" ? "text-[#26311f]" : "text-[#edefe6]"
+        }`}
+        role="group"
+        aria-label="Backup and restore your plan"
+      >
+        <button
+          type="button"
+          onClick={handleExport}
+          title="Download a full backup of your plan (JSON)"
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-[9px] font-bold uppercase tracking-[0.14em] shadow-lg backdrop-blur-md transition ${
+            edition === "sunroom"
+              ? "border-[#cfc2aa] bg-[#fffdf6]/95 text-[#26311f] hover:bg-[#f4ecdd]"
+              : "border-[#333b45] bg-[#0c0f13]/95 text-[#edefe6] hover:border-[#c8f751]/50 hover:text-[#c8f751]"
+          }`}
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3v12" />
+            <path d="M7 10l5 5 5-5" />
+            <path d="M4 20h16" />
+          </svg>
+          Backup
+        </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          title="Restore a previously downloaded backup"
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-[9px] font-bold uppercase tracking-[0.14em] shadow-lg backdrop-blur-md transition ${
+            edition === "sunroom"
+              ? "border-[#cfc2aa] bg-[#fffdf6]/95 text-[#26311f] hover:bg-[#f4ecdd]"
+              : "border-[#333b45] bg-[#0c0f13]/95 text-[#edefe6] hover:border-[#c8f751]/50 hover:text-[#c8f751]"
+          }`}
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 15V3" />
+            <path d="M7 8l5-5 5 5" />
+            <path d="M4 20h16" />
+          </svg>
+          Restore
         </button>
       </div>
 

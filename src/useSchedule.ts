@@ -222,6 +222,32 @@ export function useSchedule() {
     setPlan({ students: buildInitialStudents(), groupSessions: DEFAULT_GROUP_SESSIONS });
   }, []);
 
+  /**
+   * Replace the whole plan from a previously exported backup.
+   * Returns true when the payload was valid and applied.
+   */
+  const importPlan = useCallback((raw: unknown): boolean => {
+    try {
+      const parsed = (raw ?? {}) as Partial<StoredPlan> & { plan?: unknown };
+      // Accept both a raw plan object and a full export envelope { plan: {...} }
+      const candidate = (parsed.plan ?? parsed) as Partial<StoredPlan>;
+      if (
+        Array.isArray(candidate.students) &&
+        candidate.students.length > 0 &&
+        candidate.students.every(isValidStudent)
+      ) {
+        const group = Array.isArray(candidate.groupSessions)
+          ? candidate.groupSessions.filter(isValidSession)
+          : DEFAULT_GROUP_SESSIONS;
+        setPlan({ students: sanitizeStudents(candidate.students), groupSessions: group });
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const stats = useMemo(() => {
     let sessionCount = groupSessions.length;
     let minutes = groupSessions.reduce((sum, session) => {
@@ -261,5 +287,6 @@ export function useSchedule() {
     saveGroupSession,
     deleteGroupSession,
     reset,
+    importPlan,
   };
 }
